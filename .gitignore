@@ -1,0 +1,26 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build output
+target/
+build/
+out/
+.gradle/
+
+# Maven wrapper download
+!.mvn/wrapper/maven-wrapper.jar
+
+# Logs and local env
+*.log
+.env
+*.env.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# k6 raw output (published reports are committed separately)
+k6/results/raw/
+
