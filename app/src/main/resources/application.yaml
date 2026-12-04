@@ -11,6 +11,9 @@ spring:
     open-in-view: false
   config:
     import: optional:file:../docker/.env[.properties]
+  threads:
+    virtual:
+      enabled: true
 
 management:
   endpoint:
