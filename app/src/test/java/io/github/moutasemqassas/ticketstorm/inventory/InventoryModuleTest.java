@@ -22,7 +22,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import org.springframework.modulith.events.core.EventPublicationRepository;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -73,17 +72,12 @@ class InventoryModuleTest {
         List<UUID> seatIds = createSeatIds();
         EventPublished event = new EventPublished(eventId, seatIds);
 
-        // First delivery: the real path (after commit, async, own transaction).
         scenario.publish(event)
                 .andWaitForStateChange(
                         () -> inventorySeatRepository.countByEventId(eventId),
                         count -> count == 3L)
                 .andVerify(count -> assertThat(count).isEqualTo(3L));
 
-        // Second delivery: call the listener directly, on a plain instance.
-        // Not the injected bean: that's a Spring proxy, and through it
-        // @ApplicationModuleListener's @Async would run the call on another
-        // thread, so the test couldn't see its exception.
         EventPublishedListener listener = new EventPublishedListener(inventorySeatRepository);
 
         assertThatCode(() -> listener.on(event)).doesNotThrowAnyException();
@@ -91,7 +85,7 @@ class InventoryModuleTest {
     }
 
     @Test
-    void concurrentInventoryCreation_isProtectedByDatabaseUniqueConstraint() throws Exception {
+    void uniqueConstraint_rejectsConcurrentDuplicateInsert() throws Exception {
 
         UUID eventId = UUID.randomUUID();
         List<UUID> seatIds = createSeatIds();
