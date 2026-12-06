@@ -1,0 +1,101 @@
+package io.github.moutasemqassas.ticketstorm.inventory.hold;
+
+import io.github.moutasemqassas.ticketstorm.inventory.ClaimResult;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+
+@Component
+public class RedisHoldStore {
+
+    private final StringRedisTemplate redisTemplate;
+    private final DefaultRedisScript<List> claimHoldsScript;
+    private final DefaultRedisScript<Long> releaseScript;
+
+
+    public RedisHoldStore(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
+        this.claimHoldsScript = new DefaultRedisScript<>();
+        this.claimHoldsScript.setLocation(new ClassPathResource("redis/claim-holds.lua"));
+        this.claimHoldsScript.setResultType(List.class);
+        this.releaseScript = new DefaultRedisScript<>();
+        this.releaseScript.setLocation(new ClassPathResource("redis/release-holds.lua"));
+        this.releaseScript.setResultType(Long.class);
+    }
+
+    public ClaimResult claim(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId, Duration ttl, int limit) {
+
+        // KEYS[1] = user-holds:{eventId}:{userId}
+        // KEYS[2] = hold-expiry:{eventId}
+        // KEYS[3..] = hold:{eventId}:{seatId}
+
+        List<String> keys = new ArrayList<>(seatIds.size() + 2);
+        keys.add(HoldKeys.userHolds(eventId, userId));
+        keys.add(HoldKeys.holdExpiry(eventId));
+        for (UUID seatId : seatIds) {
+            keys.add(HoldKeys.seatHold(eventId, seatId));
+        }
+
+        // ARGV[1] = holdId
+        // ARGV[2] = ttlMillis
+        // ARGV[3] = limit
+        // ARGV[4..] = seatIds (exact same order as KEYS[3..])
+
+        String[] args = new String[seatIds.size() + 3];
+        args[0] = holdId.toString();
+        args[1] = String.valueOf(ttl.toMillis());
+        args[2] = String.valueOf(limit);
+        for (int i = 0; i < seatIds.size(); i++) {
+            args[i + 3] = seatIds.get(i).toString();
+        }
+
+
+        @SuppressWarnings("unchecked")
+        List<Object> rawResult = (List<Object>) redisTemplate.execute(claimHoldsScript, keys, args);
+
+        return mapResult(rawResult);
+    }
+
+    public int release(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId) {
+        List<String> keys = new ArrayList<>(seatIds.size() + 2);
+        keys.add(HoldKeys.userHolds(eventId, userId));
+        keys.add(HoldKeys.holdExpiry(eventId));
+        for (UUID seatId : seatIds) {
+            keys.add(HoldKeys.seatHold(eventId, seatId));
+        }
+
+        String[] args = new String[seatIds.size() + 1];
+        args[0] = holdId.toString();
+        for (int i = 0; i < seatIds.size(); i++) {
+            args[i + 1] = seatIds.get(i).toString();
+        }
+
+        Long released = redisTemplate.execute(releaseScript, keys, (Object[]) args);
+        return released != null ? released.intValue() : 0;
+    }
+
+    private static ClaimResult mapResult(List<Object> raw) {
+        if (raw == null || raw.size() < 2) {
+            throw new IllegalStateException("Unexpected Redis Lua script reply: " + raw);
+        }
+
+        String status = raw.get(0).toString();
+        return switch (status) {
+            case "OK" -> {
+                UUID claimedHoldId = UUID.fromString(raw.get(1).toString());
+                long expiresAtMillis = Long.parseLong(raw.get(2).toString());
+                yield new ClaimResult.Claimed(claimedHoldId, Instant.ofEpochMilli(expiresAtMillis));
+            }
+            case "TAKEN" -> new ClaimResult.SeatTaken(UUID.fromString(raw.get(1).toString()));
+            case "LIMIT" -> new ClaimResult.LimitExceeded(Integer.parseInt(raw.get(1).toString()));
+            default -> throw new IllegalStateException("Unknown Lua claim status: " + status);
+        };
+    }
+
+
+}
