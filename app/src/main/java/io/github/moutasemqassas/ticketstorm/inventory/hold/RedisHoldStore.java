@@ -97,5 +97,21 @@ public class RedisHoldStore {
         };
     }
 
+    public boolean holdsAll(UUID eventId, UUID userId,UUID holdId, List<UUID> seatIds) {
+        List<String> holdKeys = seatIds.stream().map(seatId ->HoldKeys.seatHold(eventId,seatId)).toList();
 
+        List<String> holdValues = redisTemplate.opsForValue().multiGet(holdKeys);
+        if (holdValues == null || holdValues.size() != seatIds.size()) {
+            return false;
+        }
+        String expected = holdId.toString();
+
+        for (UUID seatId : seatIds) {
+            Double score = redisTemplate.opsForZSet().score(HoldKeys.userHolds(eventId, userId), seatId.toString());
+            if (score == null || score <= Instant.now().getEpochSecond()) {
+                return false;
+            }
+        }
+        return holdValues.stream().allMatch(expected::equals);
+    }
 }

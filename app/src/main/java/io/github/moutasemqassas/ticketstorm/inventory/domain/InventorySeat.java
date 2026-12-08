@@ -14,10 +14,10 @@ public class InventorySeat {
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
 
-    @Column(name = "event_id", nullable = false)
+    @Column(name = "event_id", nullable = false, updatable = false)
     private UUID eventId;
 
-    @Column(name = "seat_id", nullable = false)
+    @Column(name = "seat_id", nullable = false, updatable = false)
     private UUID seatId;
 
     @Enumerated(EnumType.STRING)
@@ -45,6 +45,15 @@ public class InventorySeat {
 
     public static InventorySeat availableFor(UUID eventId, UUID seatId) {
         return new InventorySeat(eventId, seatId);
+    }
+
+    public InventorySeatAllocation sell(UUID orderId) {
+        if (this.status != InventorySeatStatus.AVAILABLE) {
+            throw new IllegalStateException("Seat is not AVAILABLE, current status: " + this.status);
+        }
+        InventorySeatAllocation seatAllocation = InventorySeatAllocation.create(this, orderId);
+        this.status = InventorySeatStatus.SOLD;
+        return seatAllocation;
     }
 
 
