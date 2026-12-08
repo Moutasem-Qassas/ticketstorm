@@ -14,7 +14,7 @@ public class Seat {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "event_id", nullable = false)
+    @JoinColumn(name = "event_id", nullable = false, updatable = false)
     private Event event;
 
     @Embedded

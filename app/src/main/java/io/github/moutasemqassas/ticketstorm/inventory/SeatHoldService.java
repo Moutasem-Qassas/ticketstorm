@@ -4,7 +4,6 @@ import io.github.moutasemqassas.ticketstorm.inventory.hold.HoldProperties;
 import io.github.moutasemqassas.ticketstorm.inventory.hold.RedisHoldStore;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -35,6 +34,15 @@ public class SeatHoldService {
         return store.release(eventId, userId, seatIds, holdId);
     }
 
+    public boolean verify(UUID eventId, UUID userId,UUID holdId, List<UUID> seatIds) {
+        Objects.requireNonNull(holdId, "holdId must not be null");
+        Objects.requireNonNull(seatIds, "seatIds must not be null");
+        for (UUID seatId : seatIds) {
+            Objects.requireNonNull(seatId, "seatId must not be null");
+        }
+        return store.holdsAll(eventId, userId,holdId, seatIds);
+    }
+
 
     private static void validateInput(UUID eventId, UUID userId, List<UUID> seatIds) {
         Objects.requireNonNull(eventId, "eventId must not be null");
@@ -49,5 +57,7 @@ public class SeatHoldService {
             throw new IllegalArgumentException("seatIds must not contain duplicates");
         }
     }
+
+
 
 }
