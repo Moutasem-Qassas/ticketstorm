@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.AssertablePublishedEvents;
+import org.springframework.test.context.event.ApplicationEvents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -279,6 +280,28 @@ public abstract class AbstractSeatAllocationIntegrationTest {
                 .containsExactly(targetSeatId);
 
 
+    }
+
+    @Test
+    void missingSeats_shouldReturnsSeatsNotFoundResult(AssertablePublishedEvents events){
+        List<UUID> requestedSeats = new ArrayList<>(seatIds);
+        UUID missingSeat = UUID.randomUUID();
+        requestedSeats.add(missingSeat);
+
+        ClaimResult claimResult = holdService.claim(eventId,userId,requestedSeats);
+        ClaimResult.Claimed claimed = assertInstanceOf(ClaimResult.Claimed.class, claimResult);
+
+        AllocationResult allocationResult = allocationService.confirmSale(eventId,userId,orderId,requestedSeats,claimed.holdId());
+        AllocationResult.SeatsNotFound result = assertInstanceOf(AllocationResult.SeatsNotFound.class,allocationResult);
+
+        assertThat(allocationRepository.findAllByEventId(eventId)).isEmpty();
+
+        assertThat(result.seatIds()).containsExactly(missingSeat);
+
+        assertThat(seatRepository.findAllByEventId(eventId))
+                .allMatch(seat -> seat.getStatus() == InventorySeatStatus.AVAILABLE);
+
+        assertThat(events.ofType(SaleConfirmed.class)).isNullOrEmpty();
     }
 
 }

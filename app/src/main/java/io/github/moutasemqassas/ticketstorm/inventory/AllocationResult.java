@@ -8,7 +8,8 @@ public sealed interface AllocationResult
         AllocationResult.ConcurrencyConflict,
         AllocationResult.ContentionTimeout,
         AllocationResult.HoldExpiredOrInvalid,
-        AllocationResult.SeatsUnavailable {
+        AllocationResult.SeatsUnavailable,
+        AllocationResult.SeatsNotFound {
 
     record Allocated(List<UUID> allocationIds) implements AllocationResult {
     }
@@ -24,6 +25,10 @@ public sealed interface AllocationResult
     }
 
     record HoldExpiredOrInvalid() implements AllocationResult{
+
+    }
+
+    record SeatsNotFound(List<UUID> seatIds) implements AllocationResult{
 
     }
 }
