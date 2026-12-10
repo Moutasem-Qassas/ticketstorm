@@ -24,3 +24,6 @@ Thumbs.db
 # k6 raw output (published reports are committed separately)
 k6/results/raw/
 
+# local data
+http/http-client.private.env.json
+

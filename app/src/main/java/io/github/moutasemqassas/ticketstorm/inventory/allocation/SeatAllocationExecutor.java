@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 public class SeatAllocationExecutor {
@@ -47,9 +49,13 @@ public class SeatAllocationExecutor {
         List<InventorySeat> seats = lockingStrategy.loadSeats(eventId, seatIds);
 
         if (seats.size() != seatIds.size()) {
-            throw new IllegalArgumentException(
-                    "Requested %d seats for event %s, but found %d".formatted(seatIds.size(), eventId, seats.size())
-            );
+            Set<UUID> foundSeats = seats.stream()
+                    .map(InventorySeat::getSeatId)
+                    .collect(Collectors.toSet());
+            List<UUID> missingSeats = seatIds.stream()
+                    .filter(id -> !foundSeats.contains(id))
+                    .toList();
+            return new AllocationResult.SeatsNotFound(missingSeats);
         }
 
         List<UUID> unavailableSeatIds = seats.stream()

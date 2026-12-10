@@ -1,0 +1,138 @@
+# Before running, select the "local" environment in IntelliJ HTTP Client
+# and create http/http-client.private.env.json with eventId, seat1, seat2, and seat3 from:
+#
+#   "SELECT event_id, seat_id FROM inv_seats ORDER BY seat_id LIMIT 3;" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+#
+
+
+@userId = 22222222-2222-2222-2222-222222222222
+@otherUserId = 33333333-3333-3333-3333-333333333333
+@missingSeat = 99999999-9999-9999-9999-999999999999
+
+### 1. Happy Path: Claim a hold (201 Created)
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "seatIds": ["{{seat1}}", "{{seat2}}"]
+}
+
+> {%
+    client.global.set("holdId", response.body.holdId);
+%}
+
+### 2. Conflict: Another user tries to claim an already-held seat (409 /problems/seat-held)
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+X-User-Id: {{otherUserId}}
+
+{
+  "seatIds": ["{{seat1}}"]
+}
+
+### 3. Happy Path: Confirm sale for the claimed hold (201 Created)
+POST {{baseUrl}}/events/{{eventId}}/sales
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "holdId": "{{holdId}}",
+  "seatIds": ["{{seat1}}", "{{seat2}}"]
+}
+
+### 4. Conflict: Replay sale with already-released/expired hold (409 /problems/hold-expired)
+POST {{baseUrl}}/events/{{eventId}}/sales
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "holdId": "{{holdId}}",
+  "seatIds": ["{{seat1}}", "{{seat2}}"]
+}
+
+### 5. Conflict: Claim and try to buy an already-sold seat (409 /problems/seat-unavailable)
+# Note: Redis holds are advisory (ADR-004) and do not check Postgres; sale fails with 409.
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+X-User-Id: {{otherUserId}}
+
+{
+  "seatIds": ["{{seat1}}"]
+}
+
+> {%
+    client.global.set("soldSeatHoldId", response.body.holdId);
+%}
+
+###
+POST {{baseUrl}}/events/{{eventId}}/sales
+Content-Type: application/json
+X-User-Id: {{otherUserId}}
+
+{
+  "holdId": "{{soldSeatHoldId}}",
+  "seatIds": ["{{seat1}}"]
+}
+
+### 6. Happy Path: Claim and release a hold (204 No Content)
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "seatIds": ["{{seat3}}"]
+}
+
+> {%
+    client.global.set("releaseHoldId", response.body.holdId);
+%}
+
+###
+POST {{baseUrl}}/events/{{eventId}}/holds/{{releaseHoldId}}/release
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "seatIds": ["{{seat3}}"]
+}
+
+### 7. Validation Error: Missing X-User-Id header (400 Problem Details)
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+
+{
+  "seatIds": ["{{seat1}}"]
+}
+
+### 8. Validation Error: Duplicate seatIds (400 Problem Details)
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "seatIds": ["{{seat1}}", "{{seat1}}"]
+}
+
+### 9. Unprocessable Content: Hold and confirm a non-existent seat (422 /problems/seats-not-found)
+POST {{baseUrl}}/events/{{eventId}}/holds
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "seatIds": ["{{missingSeat}}"]
+}
+
+> {%
+    client.global.set("missingSeatHoldId", response.body.holdId);
+%}
+
+###
+POST {{baseUrl}}/events/{{eventId}}/sales
+Content-Type: application/json
+X-User-Id: {{userId}}
+
+{
+  "holdId": "{{missingSeatHoldId}}",
+  "seatIds": ["{{missingSeat}}"]
+}

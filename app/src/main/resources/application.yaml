@@ -23,6 +23,9 @@ spring:
     redis:
       host: ${REDIS_HOLDS_HOST:localhost}
       port: ${REDIS_HOLDS_PORT:6379}
+  mvc:
+    problemdetails:
+      enabled: true
 
 management:
   endpoint:
