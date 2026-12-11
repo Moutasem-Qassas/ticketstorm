@@ -1,7 +1,7 @@
 # ADR-004: Redis for Seat Holds
 
 ## Status
-Accepted
+Accepted. Amended 2026-12-11: sold seat marker (see [Amendments](#amendments)).
 
 ## Context
 ADR-003 makes PostgreSQL the only authority on seat ownership and treats holds as advisory. This ADR decides where holds live and how they behave.
@@ -52,7 +52,7 @@ The waitlist module consumes `HoldExpired`. Only events with a waitlist, which m
 Expiry times come from Redis server time inside the scripts, so clock drift between application instances doesn't matter.
 
 ### Checkout
-Checkout requires a valid hold ID, confirms the hold in Redis, and then decides the sale in PostgreSQL (ADR-003). After the commit, it deletes the hold keys and removes the seats from the user's hold set and the expiry index. If that cleanup fails, the keys expire anyway; the sweeper publishes `HoldExpired` as usual, and the waitlist sees the seat is sold and promotes no one.
+Checkout requires a valid hold ID, confirms the hold in Redis, and then decides the sale in PostgreSQL (ADR-003). After the commit, it deletes the hold keys and removes the seats from the user's hold set and the expiry index. If that cleanup fails, the keys expire anyway; the sweeper publishes `HoldExpired` as usual, and the waitlist sees the seat is sold and promotes no one. *(Amended 2026-12-11: after the commit, checkout converts the hold into sold seats instead of deleting it; see [Amendments](#amendments).)*
 
 ### Deployment
 Holds run on their own Redis instance, separate from the catalog cache. The cache uses `allkeys-lru`, which is right for a cache but would quietly delete live holds and per-user counts under memory pressure. The holds instance uses `noeviction`. Eviction policy is set per instance, not per database, so the two can't share one. Rate-limit buckets (FR-10) live on the holds instance for the same reason.
@@ -95,3 +95,31 @@ Waitlist promotion doesn't depend on a subscriber being connected, so no expired
 **Expiry is noticed a few seconds late,** because the sweeper runs on an interval. A few seconds of delay is fine for waitlist promotion.
 
 **Claims for one popular event run one at a time in Redis.** *Mitigation:* the scripts touch only a handful of keys and run in microseconds; their cost is part of the benchmark.
+
+## Amendments
+
+### 2026-12-11: Sold seat marker
+
+#### Context
+When a sale commits, its hold keys are removed, so a sold seat looks free in Redis again. Under a flash-sale spike, new buyers claim holds on already-sold seats and only fail when checkout reaches PostgreSQL, taking a database connection for a sale that cannot succeed.
+
+The exploratory load test measured this ([k6/results/exploratory/2026-12-10-laptop-locking-1000.md](../../k6/results/exploratory/2026-12-10-laptop-locking-1000.md)): 20–388 of each run's sale attempts (4–40%) were for seats already sold, while up to about 400 requests waited for one of 10 database connections.
+
+#### Decision
+Redis keeps a per-event set of sold seat IDs, and claims reject any seat in it.
+
+- **Key:** `sold-seats:{eventId}`, a set of `seatId` members sharing the `{eventId}` hash tag, so it stays in the same cluster slot as the event's other hold keys.
+- **Advisory only (ADR-003):** PostgreSQL remains the only authority on seat ownership. Losing the set, through a restart, expiry or a failed write, only causes a wasted checkout attempt that PostgreSQL still rejects, never an oversell.
+- **Atomic conversion at checkout:** after the sale transaction commits, one Lua script (`confirm-holds.lua`) checks that the hold ID still owns each seat, then adds those seats to `sold-seats:{eventId}`, deletes their `hold:{eventId}:{seatId}` keys and removes them from `user-holds:{eventId}:{userId}` and `hold-expiry:{eventId}`. Doing this in one script leaves no moment where the hold is gone but the seat is not yet marked sold. Until the script runs, the buyer's hold key still blocks the seat. If the script fails, the holds expire on their own and PostgreSQL still guards the seat.
+- **Claim check:** `claim-holds.lua` checks every requested seat against `sold-seats:{eventId}` before checking active holds or writing anything. If any seat is sold, nothing is written and the claim fails with `409 Conflict` (`/problems/seat-sold`).
+- **Lifetime:** the holds instance runs with `noeviction`, so the set must expire. `confirm-holds.lua` extends its TTL to at least `ticketstorm.hold.sold-ttl` (default `24h`) whenever seats are added, and never shortens it. A fixed window keeps inventory from reading the event's sale window from catalog on the hot path. If no seat is sold for longer than the window, the set expires and the system falls back to the earlier behaviour: holds on sold seats succeed again and PostgreSQL rejects the sale. That is acceptable because flash-sale traffic is bursty: most sales happen in the first minutes, when every sale refreshes the TTL.
+- **Refunds and reversals:** any flow that moves a seat out of `SOLD` in PostgreSQL must remove it from `sold-seats:{eventId}` (`SREM`) after its transaction commits, on a best-effort basis. If that fails, buyers get a false `409` for the seat until the set expires. That is safe: no oversell is possible.
+
+#### Alternatives considered
+- **No TTL:** simplest, but on a `noeviction` instance one set per event would accumulate forever.
+- **TTL from the event's sale window:** exact, but inventory would need event times, either by reading catalog on the hot path, which crosses the module boundary, or by adding them to `EventPublished`. Possible later if 24 hours proves too short.
+- **Checking PostgreSQL at claim time:** exact, but it puts every claim back on the database that holds exist to protect.
+
+#### Consequences
+- **Positive:** holds on sold seats are rejected in Redis in microseconds, so doomed sales no longer queue for database connections.
+- **Negative:** one more key with its own lifetime per event, and refunds must remember to remove seats from it. A failed `SREM` causes false `409`s until the set expires.

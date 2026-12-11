@@ -51,11 +51,11 @@ sequenceDiagram
 ### Step 1: Claim the hold
 | | |
 |---|---|
-| **What happens** | The buyer selects one or more seats. A single Lua script checks that none is held, checks the per-user limit, and only then writes every hold key with a 5-minute TTL, the user's hold set and the event's expiry index. All or nothing. |
+| **What happens** | The buyer selects one or more seats. A single Lua script checks that none is sold or held, checks the per-user limit, and only then writes every hold key with a 5-minute TTL, the user's hold set and the event's expiry index. All or nothing. |
 | **Module** | `inventory` |
 | **Store** | Redis (holds instance, `noeviction`) |
 | **Transaction** | None. Atomicity comes from the Lua script. |
-| **On failure** | A seat already held → `409`, nothing written. Per-user limit reached → `409`, nothing written. Redis unreachable → `503`, fail closed. |
+| **On failure** | A seat already sold → `409`, nothing written. A seat already held → `409`, nothing written. Per-user limit reached → `409`, nothing written. Redis unreachable → `503`, fail closed. |
 | **Returns** | A hold ID and its expiry time. |
 | **Governed by** | ADR-004, FR-2, FR-10 |
 
@@ -102,10 +102,10 @@ sequenceDiagram
 ### Step 6: Answer the buyer
 | | |
 |---|---|
-| **What happens** | Checkout returns "purchase confirmed, ticket being issued", based directly on T2's result. The hold keys are deleted on a best-effort basis. |
-| **Store** | Redis (cleanup) |
+| **What happens** | Checkout returns "purchase confirmed, ticket being issued", based directly on T2's result. On a best-effort basis, one Lua script converts the hold into sold seats: it marks the seats in the event's sold set and removes the hold keys. |
+| **Store** | Redis (holds instance) |
 | **Transaction** | None |
-| **On failure** | Hold cleanup fails → the keys expire on their own; the sweeper still publishes `HoldExpired`, and the waitlist ignores it because the seat is sold. |
+| **On failure** | The conversion fails → the hold keys expire on their own and the seats are not marked sold, so later buyers can hold them and PostgreSQL rejects their sale; the sweeper still publishes `HoldExpired`, and the waitlist ignores it because the seat is sold. |
 | **Governed by** | ADR-003 (synchronous answer), ADR-004 |
 
 **The buyer's request ends here.** Everything below happens after commit and does not affect whether the seat is sold.
