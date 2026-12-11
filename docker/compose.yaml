@@ -107,6 +107,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/.env}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
       REDIS_HOLDS_HOST: redis-holds
+      TICKETSTORM_INVENTORY_LOCKING_MODE: ${LOCKING_MODE:-pessimistic}
     ports:
       - "8080:8080"
     healthcheck:
@@ -115,6 +116,19 @@ services:
       timeout: 5s
       start_period: 30s
       retries: 10
+
+  k6:
+    profiles: [ "load" ]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ../k6:/scripts:ro
+      - ../k6/results:/results
+    environment:
+      BASE_URL: http://app:8080/api/v1
+      K6_WEB_DASHBOARD: "true"
+    depends_on:
+      app:
+        condition: service_healthy
 
 volumes:
   postgres-data:

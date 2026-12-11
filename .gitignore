@@ -21,9 +21,11 @@ out/
 .DS_Store
 Thumbs.db
 
-# k6 raw output (published reports are committed separately)
+# k6: run logs and HTML reports are local; result documents are committed
 k6/results/raw/
+k6/results/**/*.html
 
-# local data
+# Local data (machine-specific IDs)
 http/http-client.private.env.json
+k6/data/
 
