@@ -32,7 +32,7 @@ $eventId = "SELECT DISTINCT event_id FROM inv_seats;" | docker compose -f ..\doc
 .\run-series-local.ps1 -Mode optimistic  -EventId $eventId
 ```
 
-`run-series-local.ps1` recreates the app in the requested mode (cold JVM), runs 3 warm-up runs that are discarded, then 5 measured runs with a 60-second cooldown between runs. Before every run it resets seats and allocations (`sql/reset.sql`) and flushes the holds Redis. Run logs and HTML reports go to `results/raw/`, which is not committed.
+`run-series-local.ps1` recreates the app in the requested mode and pool size (`-PoolSize`, default 10) with a cold JVM, checks the app really runs with that pool size, runs 3 warm-up runs that are discarded, then 5 measured runs with a 60-second cooldown between runs. Before every run it resets seats and allocations (`sql/reset.sql`) and flushes the holds Redis; after every run it verifies correctness and aborts the series if any seat was oversold. Each series writes its logs, HTML reports and a `metadata.txt` (commit, mode, pool size, buyers) to its own timestamped folder under `results/raw/`, which is not committed.
 
 The web dashboard skips its HTML report when a run is very short, so some runs have a log but no report. The logs are the source of truth; result documents summarise them.
 
@@ -53,3 +53,4 @@ Published results live in `results/`. Exploratory runs, useful for decisions but
 
 - Exploratory: [locking strategies, 1,000 buyers, laptop (2026-12-10)](results/exploratory/2026-12-10-laptop-locking-1000.md)
 - Exploratory: [effect of the sold-seat marker, 1,000 buyers, laptop (2026-12-15)](results/exploratory/2026-12-15-laptop-sold-marker-1000.md)
+- Exploratory: [connection pool size 10/20/40, 1,000 buyers, laptop (2026-12-15)](results/exploratory/2026-12-15-laptop-pool-size-1000.md)
