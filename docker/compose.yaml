@@ -108,6 +108,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
       REDIS_HOLDS_HOST: redis-holds
       TICKETSTORM_INVENTORY_LOCKING_MODE: ${LOCKING_MODE:-pessimistic}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${POOL_SIZE:-10}
     ports:
       - "8080:8080"
     healthcheck:
