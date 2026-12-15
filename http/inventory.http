@@ -51,27 +51,15 @@ X-User-Id: {{userId}}
   "seatIds": ["{{seat1}}", "{{seat2}}"]
 }
 
-### 5. Conflict: Claim and try to buy an already-sold seat (409 /problems/seat-unavailable)
-# Note: Redis holds are advisory (ADR-004) and do not check Postgres; sale fails with 409.
+### 5. Conflict: Another user tries to claim a seat sold in step 3 (409 /problems/seat-sold)
+# Step 3 marked seat1 and seat2 as sold in Redis (ADR-004 amendment), so the claim
+# is rejected before any hold is written. A sale can still return 409
+# /problems/seat-unavailable if the sold marker is missing; PostgreSQL decides.
 POST {{baseUrl}}/events/{{eventId}}/holds
 Content-Type: application/json
 X-User-Id: {{otherUserId}}
 
 {
-  "seatIds": ["{{seat1}}"]
-}
-
-> {%
-    client.global.set("soldSeatHoldId", response.body.holdId);
-%}
-
-###
-POST {{baseUrl}}/events/{{eventId}}/sales
-Content-Type: application/json
-X-User-Id: {{otherUserId}}
-
-{
-  "holdId": "{{soldSeatHoldId}}",
   "seatIds": ["{{seat1}}"]
 }
 

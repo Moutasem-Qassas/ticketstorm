@@ -7,7 +7,8 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "ticketstorm.hold")
 public record HoldProperties(
         Duration ttl,
-        int maxSeatsPerUser
+        int maxSeatsPerUser,
+        Duration soldTtl
 ) {
     public HoldProperties {
         if (ttl == null || ttl.isNegative() || ttl.isZero()) {
@@ -15,6 +16,9 @@ public record HoldProperties(
         }
         if (maxSeatsPerUser <= 0) {
             throw new IllegalArgumentException("ticketstorm.hold.max-seats-per-user must be positive: " + maxSeatsPerUser);
+        }
+        if (soldTtl == null || soldTtl.isNegative() || soldTtl.isZero()) {
+            throw new IllegalArgumentException("ticketstorm.hold.sold-ttl must be positive: " + soldTtl);
         }
     }
 }

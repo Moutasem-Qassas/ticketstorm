@@ -43,6 +43,13 @@ public class SeatHoldService {
         return store.holdsAll(eventId, userId,holdId, seatIds);
     }
 
+    public int confirm(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId) {
+        Objects.requireNonNull(holdId, "holdId must not be null");
+        validateInput(eventId, userId, seatIds);
+
+        return store.confirm(eventId, userId, seatIds, holdId, properties.soldTtl());
+    }
+
 
     private static void validateInput(UUID eventId, UUID userId, List<UUID> seatIds) {
         Objects.requireNonNull(eventId, "eventId must not be null");

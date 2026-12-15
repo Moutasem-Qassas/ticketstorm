@@ -22,7 +22,7 @@ class SeatHoldServiceTest {
     @BeforeEach
     void setUp() {
         holdStore = mock(RedisHoldStore.class);
-        HoldProperties properties = new HoldProperties(Duration.ofMinutes(5), 4);
+        HoldProperties properties = new HoldProperties(Duration.ofMinutes(5), 4, Duration.ofHours(24));
         service = new SeatHoldService(properties,holdStore);
     }
 

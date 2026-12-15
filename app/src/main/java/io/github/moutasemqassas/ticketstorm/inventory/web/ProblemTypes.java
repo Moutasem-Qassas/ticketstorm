@@ -13,6 +13,7 @@ final class ProblemTypes {
     static final URI SEATS_NOT_FOUND = URI.create("/problems/seats-not-found");
     static final URI LOCK_CONTENTION = URI.create("/problems/lock-contention");
     static final URI SERVICE_UNAVAILABLE = URI.create("/problems/service-unavailable");
+    static final URI SEAT_SOLD = URI.create("/problems/seat-sold");
 
     private ProblemTypes() {
     }

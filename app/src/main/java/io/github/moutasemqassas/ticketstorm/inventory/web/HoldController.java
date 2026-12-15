@@ -54,6 +54,17 @@ class HoldController {
                 problem.setProperty("remaining", limit.remaining());
                 yield ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
             }
+
+            case ClaimResult.SeatSold seatSold -> {
+                ProblemDetail problem = ProblemTypes.problem(
+                        HttpStatus.CONFLICT,
+                        ProblemTypes.SEAT_SOLD,
+                        "Seat already sold",
+                        "Seat " + seatSold.seatId() + " is already sold"
+                );
+                problem.setProperty("seatId", seatSold.seatId());
+                yield ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+            }
         };
     }
 

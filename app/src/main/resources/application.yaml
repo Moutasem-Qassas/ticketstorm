@@ -43,6 +43,7 @@ ticketstorm:
   hold:
     max-seats-per-user: 4
     ttl: 5m
+    sold-ttl: 24h
   inventory:
     locking-mode: pessimistic
     max-attempts: 3

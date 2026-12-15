@@ -16,6 +16,7 @@ public class RedisHoldStore {
     private final StringRedisTemplate redisTemplate;
     private final DefaultRedisScript<List> claimHoldsScript;
     private final DefaultRedisScript<Long> releaseScript;
+    private final DefaultRedisScript<Long> confirmHoldsScript;
 
 
     public RedisHoldStore(StringRedisTemplate redisTemplate) {
@@ -26,17 +27,23 @@ public class RedisHoldStore {
         this.releaseScript = new DefaultRedisScript<>();
         this.releaseScript.setLocation(new ClassPathResource("redis/release-holds.lua"));
         this.releaseScript.setResultType(Long.class);
+        this.confirmHoldsScript = new DefaultRedisScript<>();
+        this.confirmHoldsScript.setLocation(new ClassPathResource("redis/confirm-holds.lua"));
+        this.confirmHoldsScript.setResultType(Long.class);
     }
 
     public ClaimResult claim(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId, Duration ttl, int limit) {
 
         // KEYS[1] = user-holds:{eventId}:{userId}
         // KEYS[2] = hold-expiry:{eventId}
-        // KEYS[3..] = hold:{eventId}:{seatId}
+        // KEYS[3] = sold-seats:{eventId}
+        // KEYS[4..] = hold:{eventId}:{seatId}
 
-        List<String> keys = new ArrayList<>(seatIds.size() + 2);
+        List<String> keys = new ArrayList<>(seatIds.size() + 3);
         keys.add(HoldKeys.userHolds(eventId, userId));
         keys.add(HoldKeys.holdExpiry(eventId));
+        keys.add(HoldKeys.soldSeats(eventId));
+
         for (UUID seatId : seatIds) {
             keys.add(HoldKeys.seatHold(eventId, seatId));
         }
@@ -79,6 +86,41 @@ public class RedisHoldStore {
         return released != null ? released.intValue() : 0;
     }
 
+    public int confirm(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId, Duration soldTtl){
+        /*
+        KEYS[1] = user-holds:{eventId}:{userId}
+        KEYS[2] = hold-expiry:{eventId}
+        KEYS[3] = sold-seats:{eventId}
+        KEYS[4..] = hold:{eventId}:{seatId}
+         */
+
+        List<String> keys = new ArrayList<>(seatIds.size() + 3);
+        keys.add(HoldKeys.userHolds(eventId, userId));
+        keys.add(HoldKeys.holdExpiry(eventId));
+        keys.add(HoldKeys.soldSeats(eventId));
+
+        for (UUID seatId : seatIds) {
+            keys.add(HoldKeys.seatHold(eventId, seatId));
+        }
+
+        /*
+        ARGV[1] = holdId
+        ARGV[2] = soldTtlMillis
+        ARGV[3..] = seatIds, in the same order as KEYS[4..]
+         */
+
+        String[] args = new String[seatIds.size() + 2];
+        args[0] = holdId.toString();
+        args[1] = String.valueOf(soldTtl.toMillis());
+        for (int i = 0; i < seatIds.size(); i++) {
+            args[i + 2] = seatIds.get(i).toString();
+        }
+
+        Long converted = redisTemplate.execute(confirmHoldsScript, keys, args);
+        return converted != null ? converted.intValue() : 0;
+
+    }
+
     private static ClaimResult mapResult(List<Object> raw) {
         if (raw == null || raw.size() < 2) {
             throw new IllegalStateException("Unexpected Redis Lua script reply: " + raw);
@@ -93,6 +135,7 @@ public class RedisHoldStore {
             }
             case "TAKEN" -> new ClaimResult.SeatTaken(UUID.fromString(raw.get(1).toString()));
             case "LIMIT" -> new ClaimResult.LimitExceeded(Integer.parseInt(raw.get(1).toString()));
+            case "SOLD" -> new ClaimResult.SeatSold(UUID.fromString(raw.get(1).toString()));
             default -> throw new IllegalStateException("Unknown Lua claim status: " + status);
         };
     }

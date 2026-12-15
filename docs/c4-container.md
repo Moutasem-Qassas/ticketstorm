@@ -68,7 +68,7 @@ flowchart TB
 | TicketStorm app | Spring Boot, Java 21 with virtual threads, Spring Modulith | All business modules in one deployable with enforced boundaries; runs the purchase path, post-sale consumers, the hold sweeper and the reconciliation job | ADR-001, ADR-002 |
 | Mock PSP | Spring Boot, separate deployable | Simulates a payment provider: authorize, capture, void, with idempotency keys and injectable latency and failures | ADR-005, ADR-006 |
 | PostgreSQL | PostgreSQL 18, Flyway migrations | Decides seat ownership; also stores orders, payments and the event publication registry | ADR-003, ADR-007 |
-| Redis: holds | Redis, `noeviction` | Seat holds, expiry index, per-user hold limits and rate-limit buckets; nothing here may be evicted | ADR-004, FR-10 |
+| Redis: holds | Redis, `noeviction` | Seat holds, sold-seat markers, expiry index, per-user hold limits and rate-limit buckets; nothing here may be evicted | ADR-004, FR-10 |
 | Redis: cache | Redis, `allkeys-lru` | Catalog cache-aside; safe to evict | FR-1 |
 | Kafka | Kafka, KRaft mode | Post-sale events: the order lifecycle topic keyed by order ID, plus dead-letter topics. For now the app both produces (through the outbox) and consumes them | ADR-005 |
 | Keycloak | Keycloak | OIDC login and token issuing; the app validates JWTs locally with cached signing keys | FR-9 |
