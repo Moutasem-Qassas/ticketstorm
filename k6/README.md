@@ -52,3 +52,4 @@ Each result document records its own hardware, configuration, run conditions and
 Published results live in `results/`. Exploratory runs, useful for decisions but too noisy to publish, live in `results/exploratory/`.
 
 - Exploratory: [locking strategies, 1,000 buyers, laptop (2026-12-10)](results/exploratory/2026-12-10-laptop-locking-1000.md)
+- Exploratory: [effect of the sold-seat marker, 1,000 buyers, laptop (2026-12-15)](results/exploratory/2026-12-15-laptop-sold-marker-1000.md)
