@@ -42,7 +42,7 @@ public class SeatAllocationService {
         AllocationResult result = runWithRetry(eventId, userId, orderId, seatIds);
 
         if (result instanceof AllocationResult.Allocated) {
-            releaseHoldQuietly(eventId, userId, seatIds, holdId);
+            confirmHoldQuietly(eventId, userId, seatIds, holdId);
         }
         return result;
     }
@@ -68,11 +68,11 @@ public class SeatAllocationService {
         return new AllocationResult.ConcurrencyConflict();
     }
 
-    private void releaseHoldQuietly(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId) {
+    private void confirmHoldQuietly(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId) {
         try {
-            holdService.release(eventId, userId, seatIds, holdId);
+            holdService.confirm(eventId, userId, seatIds, holdId);
         } catch (RuntimeException e) {
-            log.warn("Hold release failed after committed sale, holdId={}", holdId, e);
+            log.warn("Releasing holds for confirmed sales failed after committed sale, holdId={}", holdId, e);
         }
     }
 

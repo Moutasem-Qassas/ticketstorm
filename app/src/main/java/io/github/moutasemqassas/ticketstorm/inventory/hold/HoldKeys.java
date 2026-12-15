@@ -17,4 +17,8 @@ final class HoldKeys {
     static String seatHold(UUID eventId, UUID seatId) {
         return "hold:{" + eventId + "}:" + seatId;
     }
+
+    static String soldSeats(UUID eventId) {
+        return "sold-seats:{" + eventId + "}";
+    }
 }

@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.AssertablePublishedEvents;
-import org.springframework.test.context.event.ApplicationEvents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -166,9 +165,8 @@ public abstract class AbstractSeatAllocationIntegrationTest {
     }
 
     @Test
-    void soldSeat_shouldRejectTheAllocationAndNoSaleConfirmedEventPublished(AssertablePublishedEvents events) {
+    void claimOnSoldSeat_isRejectedAndWritesNothing(AssertablePublishedEvents events) {
         UUID secondUserId = UUID.randomUUID();
-        UUID secondOrderId = UUID.randomUUID();
         UUID firstSeatId = seatIds.getFirst();
 
         ClaimResult firstClaim = holdService.claim(eventId,
@@ -182,28 +180,23 @@ public abstract class AbstractSeatAllocationIntegrationTest {
                 List.of(firstSeatId),
                 firstClaimed.holdId());
 
-        AllocationResult.Allocated firstAllocated = assertInstanceOf(AllocationResult.Allocated.class,
+        assertInstanceOf(AllocationResult.Allocated.class,
                 firstAllocation);
 
         ClaimResult secondClaim = holdService.claim(eventId,
                 secondUserId,
                 seatIds);
-        ClaimResult.Claimed secondClaimed = assertInstanceOf(ClaimResult.Claimed.class,
+        ClaimResult.SeatSold seatSoldResult = assertInstanceOf(ClaimResult.SeatSold.class,
                 secondClaim);
 
-        AllocationResult secondAllocation = allocationService.confirmSale(eventId,
-                secondUserId,
-                secondOrderId,
-                seatIds,
-                secondClaimed.holdId());
-        AllocationResult.SeatsUnavailable result = assertInstanceOf(AllocationResult.SeatsUnavailable.class,
-                secondAllocation);
+        assertThat(seatSoldResult.seatId()).isEqualTo(firstSeatId);
+
+        assertThat(redisTemplate.hasKey("hold:{" + eventId + "}:" + seatIds.get(1))).isFalse();
+        assertThat(redisTemplate.hasKey("hold:{" + eventId + "}:" + seatIds.get(2))).isFalse();
+        assertThat(redisTemplate.hasKey("user-holds:{" + eventId + "}:" + secondUserId)).isFalse();
 
         assertThat(allocationRepository.findAllByEventId(eventId)).hasSize(1)
                 .allMatch(allocation -> allocation.getStatus() == InventorySeatAllocationStatus.SOLD);
-
-
-        assertThat(result.seatIds()).containsExactly(firstSeatId);
 
         List<InventorySeat> allSeats = seatRepository.findAllByEventId(eventId);
 
