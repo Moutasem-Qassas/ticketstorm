@@ -6,6 +6,10 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -21,15 +25,9 @@ public class RedisHoldStore {
 
     public RedisHoldStore(StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
-        this.claimHoldsScript = new DefaultRedisScript<>();
-        this.claimHoldsScript.setLocation(new ClassPathResource("redis/claim-holds.lua"));
-        this.claimHoldsScript.setResultType(List.class);
-        this.releaseScript = new DefaultRedisScript<>();
-        this.releaseScript.setLocation(new ClassPathResource("redis/release-holds.lua"));
-        this.releaseScript.setResultType(Long.class);
-        this.confirmHoldsScript = new DefaultRedisScript<>();
-        this.confirmHoldsScript.setLocation(new ClassPathResource("redis/confirm-holds.lua"));
-        this.confirmHoldsScript.setResultType(Long.class);
+        this.claimHoldsScript = loadScript("redis/claim-holds.lua", List.class);
+        this.releaseScript = loadScript("redis/release-holds.lua", Long.class);
+        this.confirmHoldsScript = loadScript("redis/confirm-holds.lua", Long.class);
     }
 
     public ClaimResult claim(UUID eventId, UUID userId, List<UUID> seatIds, UUID holdId, Duration ttl, int limit) {
@@ -156,5 +154,14 @@ public class RedisHoldStore {
             }
         }
         return holdValues.stream().allMatch(expected::equals);
+    }
+
+    private static <T> DefaultRedisScript<T> loadScript(String path, Class<T> resultType) {
+        try (InputStream in = new ClassPathResource(path).getInputStream()) {
+            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return new DefaultRedisScript<>(text, resultType);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot load Redis script " + path, e);
+        }
     }
 }
