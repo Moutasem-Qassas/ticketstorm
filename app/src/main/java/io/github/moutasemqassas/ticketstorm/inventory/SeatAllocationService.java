@@ -1,7 +1,7 @@
 package io.github.moutasemqassas.ticketstorm.inventory;
 
+import io.github.moutasemqassas.ticketstorm.inventory.allocation.RetryPolicy;
 import io.github.moutasemqassas.ticketstorm.inventory.allocation.SeatAllocationExecutor;
-import io.github.moutasemqassas.ticketstorm.inventory.allocation.SeatLockingStrategy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,17 +22,22 @@ public class SeatAllocationService {
     private static final Logger log = LoggerFactory.getLogger(SeatAllocationService.class);
 
     private final SeatAllocationExecutor executor;
-    private final SeatLockingStrategy strategy;
     private final SeatHoldService holdService;
+    private final RetryPolicy retryPolicy;
 
-    public SeatAllocationService(SeatAllocationExecutor executor, SeatLockingStrategy strategy, SeatHoldService holdService) {
+    public SeatAllocationService(SeatAllocationExecutor executor,
+                                 SeatHoldService holdService,
+                                 RetryPolicy retryPolicy) {
         this.executor = executor;
-        this.strategy = strategy;
         this.holdService = holdService;
+        this.retryPolicy = retryPolicy;
     }
 
-    public AllocationResult confirmSale(UUID eventId, UUID userId, UUID orderId,
-                                        List<UUID> seatIds, UUID holdId) {
+    public AllocationResult confirmSale(UUID eventId,
+                                        UUID userId,
+                                        UUID orderId,
+                                        List<UUID> seatIds,
+                                        UUID holdId) {
         validateInput(eventId, userId, orderId, seatIds, holdId);
 
         if (!holdService.verify(eventId, userId, holdId, seatIds)) {
@@ -48,8 +53,8 @@ public class SeatAllocationService {
     }
 
     AllocationResult runWithRetry(UUID eventId, UUID userId, UUID orderId, List<UUID> seatIds) {
-        int maxAttempts = strategy.maxAttempts();
-        Duration baseBackoff = strategy.baseBackoff();
+        int maxAttempts = retryPolicy.maxAttempts();
+        Duration baseBackoff = retryPolicy.baseBackoff();
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {

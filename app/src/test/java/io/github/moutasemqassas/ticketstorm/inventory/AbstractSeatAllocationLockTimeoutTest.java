@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @ApplicationModuleTest
 @Import(TestcontainersConfiguration.class)
-class SeatAllocationLockTimeoutTest {
+abstract class AbstractSeatAllocationLockTimeoutTest {
 
     @Autowired
     private SeatAllocationService allocationService;
@@ -48,7 +48,7 @@ class SeatAllocationLockTimeoutTest {
     }
 
     @Test
-    void confirmSale_onPessimisticTimeoutShouldReturnContentionTimeoutResult() throws Exception {
+    void confirmSale_whenRowIsLocked_returnsContentionTimeoutWithinLimit() throws Exception {
         UUID userId = UUID.randomUUID();
         ClaimResult claimResult = holdService.claim(eventId, userId, List.of(seatId));
         assertThat(claimResult).isInstanceOf(ClaimResult.Claimed.class);
@@ -59,7 +59,7 @@ class SeatAllocationLockTimeoutTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<?> holderTask = executor.submit(() -> {
                 transactionTemplate.executeWithoutResult(status -> {
-                    seatRepository.findAllForPessimisticSale(eventId, List.of(seatId));
+                    holdRowLockOn(seatId);
                     lockAcquired.countDown();
 
                     try {
@@ -84,5 +84,13 @@ class SeatAllocationLockTimeoutTest {
 
             holderTask.get(10, TimeUnit.SECONDS);
         }
+    }
+
+    /**
+     * Takes a row lock on the seat, inside the caller's transaction, whatever locking mode
+     * the test runs in. The lock is held until that transaction ends.
+     */
+    private void holdRowLockOn(UUID seatId) {
+        seatRepository.findAllForPessimisticSale(eventId, List.of(seatId));
     }
 }
