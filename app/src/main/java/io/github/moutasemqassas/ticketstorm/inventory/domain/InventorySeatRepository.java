@@ -30,7 +30,6 @@ public interface InventorySeatRepository extends JpaRepository<InventorySeat, UU
                                                  @Param("seatIds") Collection<UUID> seatIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("""
             SELECT s FROM InventorySeat s
             WHERE s.eventId = :eventId AND s.seatId IN :seatIds

@@ -13,7 +13,8 @@ public record InventoryProperties(
 ) {
     public enum LockingMode {
         PESSIMISTIC,
-        OPTIMISTIC
+        OPTIMISTIC,
+        CONDITIONAL
     }
 
     public InventoryProperties{
