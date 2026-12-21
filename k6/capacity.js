@@ -3,13 +3,13 @@
 // or HikariCP pending stops returning to 0. The soak test runs at ~70% of it.
 //
 // Env: START_RATE (buyers/s, default 100), STEP (default 100), STEPS (default 12),
-//      STEP_SECONDS (default 30), PRE_VUS (default 200), MAX_VUS (default 3000),
+//      STEP_SECONDS (default 30), PRE_VUS (default 400), MAX_VUS (default 3000),
 //      plus everything in lib/buyer.js.
 // Thresholds are reported, not enforced: crossing them is the point of this test.
 
 import exec from 'k6/execution';
 import { SharedArray } from 'k6/data';
-import { buyer, checkEnoughEvents } from './lib/buyer.js';
+import { buyer, checkEnoughEvents, lightOptions, PRE_VUS } from './lib/buyer.js';
 
 // Seat IDs per event, exported from the database before the run (sql/export-events.sql).
 const events = new SharedArray('events', () => JSON.parse(open('./data/events.json')));
@@ -29,13 +29,14 @@ for (let i = 0; i < STEPS; i++) {
 }
 
 export const options = {
+    ...lightOptions,
     scenarios: {
         capacity: {
             executor: 'ramping-arrival-rate',
             startRate: START_RATE,
             timeUnit: '1s',
             stages,
-            preAllocatedVUs: Number(__ENV.PRE_VUS || 200),
+            preAllocatedVUs: PRE_VUS,
             maxVUs: Number(__ENV.MAX_VUS || 3000),
         },
     },

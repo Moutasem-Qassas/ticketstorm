@@ -19,6 +19,14 @@ export const WALK_AWAY = Number(__ENV.WALK_AWAY || 0.3);
 export const MAX_TRIES = Number(__ENV.MAX_TRIES || 3);
 export const START_EVENT = Number(__ENV.START_EVENT || 0);
 
+// Shared k6 options that keep the load generator light: response bodies are dropped
+// unless a request asks for one, and enough VUs exist from the start that k6 doesn't
+// have to create new ones (an expensive JavaScript runtime each) at the busiest moment.
+export const lightOptions = {
+    discardResponseBodies: true,
+};
+export const PRE_VUS = Number(__ENV.PRE_VUS || 400);
+
 const holdsClaimed = new Counter('holds_claimed');
 const holdsRejected = new Counter('holds_rejected');
 const holdsAbandoned = new Counter('holds_abandoned');
@@ -61,10 +69,11 @@ export function buyer(events) {
     for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
         const seatId = event.seats[Math.floor(Math.random() * event.seats.length)];
 
+        // The only response body the test reads: every script sets discardResponseBodies.
         const hold = http.post(
             `${BASE_URL}/events/${event.eventId}/holds`,
             JSON.stringify({ seatIds: [seatId] }),
-            { headers, tags: { endpoint: 'hold' } },
+            { headers, tags: { endpoint: 'hold' }, responseType: 'text' },
         );
         if (hold.status === 409) { holdsRejected.add(1); continue; }
         if (hold.status !== 201) { unexpected.add(1, { endpoint: 'hold', status: String(hold.status) }); return; }
