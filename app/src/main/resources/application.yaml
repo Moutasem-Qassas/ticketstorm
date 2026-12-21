@@ -30,6 +30,11 @@ spring:
       enabled: true
 
 management:
+  # Spring Modulith's per-module observation costs ~14% of CPU on the purchase path and
+  # duplicates the per-endpoint HTTP metrics; there is no tracing backend yet to consume
+  # its spans. HTTP, HikariCP and JVM metrics stay on. Revisit when tracing is added.
+  tracing:
+    enabled: false
   endpoint:
     health:
       show-details: when-authorized
@@ -47,6 +52,6 @@ ticketstorm:
     ttl: 5m
     sold-ttl: 24h
   inventory:
-    locking-mode: pessimistic
+    locking-mode: conditional
     max-attempts: 3
     base-backoff: 15ms
