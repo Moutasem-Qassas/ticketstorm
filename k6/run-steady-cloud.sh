@@ -16,6 +16,7 @@
 #   7. Verify: 0 oversold seats, 0 unexpected responses.
 #
 # Options (defaults): --mode conditional  --pool 10  --app-host 172.16.0.4  --tag NAME
+#   --no-dashboard (no live k6 web dashboard or HTML report: less CPU on the load VM)
 #   --warmup-rate 100  --warmup-minutes 3  --cooldown 60  --buyers-per-event 1000  --walk-away 0.3
 #   capacity: --start-rate 100  --step 100  --steps 12  --step-seconds 30
 #   soak:     --rate (required)  --duration 30 (minutes)  --tail-minutes 6
@@ -48,6 +49,7 @@ STEP_SECONDS=30
 RATE=""
 DURATION=30
 TAIL_MINUTES=6
+DASHBOARD=true
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
@@ -72,6 +74,7 @@ while [[ $# -gt 0 ]]; do
     --rate) RATE="$2"; shift 2 ;;
     --duration) DURATION="$2"; shift 2 ;;
     --tail-minutes) TAIL_MINUTES="$2"; shift 2 ;;
+    --no-dashboard) DASHBOARD=false; shift ;;
     *) die "Unknown option: $1" ;;
   esac
 done
@@ -180,7 +183,7 @@ run_k6() { # label script [-e NAME=value ...]
   docker run --rm --network host \
     -v "$SCRIPT_DIR":/scripts:ro -v "$RAW":/out -w /scripts \
     -e BASE_URL="http://$APP_HOST:8080/api/v1" -e BUYERS_PER_EVENT="$BUYERS_PER_EVENT" -e WALK_AWAY="$WALK_AWAY" \
-    -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PERIOD=10s -e K6_WEB_DASHBOARD_EXPORT="/out/$label.html" \
+    -e K6_WEB_DASHBOARD="$DASHBOARD" -e K6_WEB_DASHBOARD_PERIOD=10s -e K6_WEB_DASHBOARD_EXPORT="/out/$label.html" \
     "$@" "$K6_IMAGE" run --summary-mode=full "$script" 2>&1 | tee "$RAW/$label.txt"
   local k6_exit="${PIPESTATUS[0]}"
   set -e
@@ -220,7 +223,7 @@ chmod 777 "$RAW" # the k6 container runs as a different user and writes HTML rep
   fi
   echo "app vm:     $(on_app "$VM_SIZE_CMD" </dev/null) / $(on_app 'nproc' </dev/null) vCPU / $(on_app "lscpu | sed -n 's/^Model name: *//p'" </dev/null)"
   echo "load vm:    $(eval "$VM_SIZE_CMD") / $(nproc) vCPU / $(lscpu | sed -n 's/^Model name: *//p')"
-  echo "k6:         $K6_IMAGE"
+  echo "k6:         $K6_IMAGE, web dashboard $DASHBOARD"
   echo "override:   $(on_app 'if [ -f compose.override.yaml ]; then tr "\n" " " < compose.override.yaml; else echo none; fi' </dev/null)"
 } >"$RAW/metadata.txt"
 cat "$RAW/metadata.txt"
