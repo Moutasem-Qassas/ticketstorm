@@ -1,0 +1,3 @@
+ticketstorm:
+  seed:
+    soak-events: 10
