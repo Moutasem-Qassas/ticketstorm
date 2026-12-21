@@ -140,17 +140,19 @@ monitor_long_start() {
   local dir="$1"
   (
     echo "time used_memory_bytes keys"
-    while [[ ! -f "$dir/.stop-long" ]]; do
+    while :; do
       echo "$(date -u +%H:%M:%S) $(on_app "docker compose exec -T redis-holds sh -c 'redis-cli INFO memory | sed -n \"s/^used_memory:\\([0-9]*\\).*/\\1/p\"; redis-cli DBSIZE'" </dev/null | tr -d '\r' | tr '\n' ' ')"
       sleep 10
     done
   ) >"$dir/redis-samples.txt" 2>&1 &
+  echo $! >"$dir/.redis.pid"
   (
-    while [[ ! -f "$dir/.stop-long" ]]; do
+    while :; do
       psql_app tables.sql || true
       sleep 60
     done
   ) >"$dir/pg-tables.txt" 2>&1 &
+  echo $! >"$dir/.tables.pid"
 }
 monitor_load_stop() {
   touch "$1/.stop"
@@ -159,9 +161,11 @@ monitor_load_stop() {
   rm -f "$1/.stop" "$1/.vmstat.pid"
 }
 monitor_long_stop() {
-  touch "$1/.stop-long"
-  sleep 12 # let both loops finish their current sample
-  rm -f "$1/.stop-long"
+  # Take one last table sample, then stop both loops (the table loop sleeps 60 s, so waiting
+  # for it to notice a stop file would take up to a minute).
+  psql_app tables.sql >>"$1/pg-tables.txt" || true
+  kill "$(cat "$1/.redis.pid")" "$(cat "$1/.tables.pid")" 2>/dev/null || true
+  rm -f "$1/.redis.pid" "$1/.tables.pid"
 }
 snapshot() {
   on_app "docker compose exec -T redis-holds redis-cli INFO all" </dev/null >"$1/redis-info-$2.txt"
@@ -217,7 +221,7 @@ chmod 777 "$RAW" # the k6 container runs as a different user and writes HTML rep
   echo "app vm:     $(on_app "$VM_SIZE_CMD" </dev/null) / $(on_app 'nproc' </dev/null) vCPU / $(on_app "lscpu | sed -n 's/^Model name: *//p'" </dev/null)"
   echo "load vm:    $(eval "$VM_SIZE_CMD") / $(nproc) vCPU / $(lscpu | sed -n 's/^Model name: *//p')"
   echo "k6:         $K6_IMAGE"
-  echo "override:   $(on_app 'tr "\n" " " < compose.override.yaml 2>/dev/null || echo none' </dev/null)"
+  echo "override:   $(on_app 'if [ -f compose.override.yaml ]; then tr "\n" " " < compose.override.yaml; else echo none; fi' </dev/null)"
 } >"$RAW/metadata.txt"
 cat "$RAW/metadata.txt"
 
@@ -251,6 +255,7 @@ echo "seeded:     $catalog events, $seats seats" >>"$RAW/metadata.txt"
 
 # Seeding left dead rows and stale statistics: clean them up so the test doesn't start with an autovacuum.
 echo "VACUUM ANALYZE;" | psql_app_stdin "" >/dev/null
+mkdir -p "$SCRIPT_DIR/data" # gitignored, so missing on a fresh clone
 psql_app_at export-events.sql >"$SCRIPT_DIR/data/events.json"
 exported="$(grep -o '"eventId"' "$SCRIPT_DIR/data/events.json" | wc -l)"
 [[ "$exported" -eq "$catalog" ]] || die "Exported $exported events, expected $catalog"
