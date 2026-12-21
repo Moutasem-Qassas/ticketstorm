@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('pessimistic', 'optimistic')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('pessimistic', 'optimistic', 'conditional')][string]$Mode,
     [Parameter(Mandatory)][string]$EventId,
     [int]$Buyers = 1000,
     [int]$PoolSize = 10,
