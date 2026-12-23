@@ -1,0 +1,13 @@
+series,run,mode,pool,observation,commit,sale_p95_ms,sale_p99_ms,hold_p95_ms,hold_p99_ms,requests,requests_per_s,sales_confirmed,holds_rejected,unexpected_responses,sold_seats,oversold_seats,connection_hold_ms,hikari_pending_max
+20261216-1416-cloud-pessimistic-pool10-1000,run1,pessimistic,10,on,f43f7de,3150.0,3750.0,2480.0,2540.0,2580,429.9,494,1592,0,494,0,,407
+20261216-1416-cloud-pessimistic-pool10-1000,run2,pessimistic,10,on,f43f7de,2190.0,2750.0,793.74,875.63,2582,804.7,491,1600,0,491,0,,391
+20261216-1416-cloud-pessimistic-pool10-1000,run3,pessimistic,10,on,f43f7de,1720.0,1730.0,615.36,654.72,2594,959.9,490,1614,0,490,0,,368
+20261216-1416-cloud-pessimistic-pool10-1000,run4,pessimistic,10,on,f43f7de,1560.0,1570.0,480.16,492.28,2574,1109.5,492,1590,0,492,0,,396
+20261216-1416-cloud-pessimistic-pool10-1000,run5,pessimistic,10,on,f43f7de,1660.0,2000.0,612.63,706.16,2579,1102.2,490,1599,0,490,0,,349
+20261216-1416-cloud-pessimistic-pool10-1000,run6,pessimistic,10,on,f43f7de,1310.0,1350.0,627.87,640.29,2575,1277.9,490,1595,0,490,0,,325
+20261216-1416-cloud-pessimistic-pool10-1000,run7,pessimistic,10,on,f43f7de,1130.0,1140.0,429.03,442.23,2577,1280.5,493,1591,0,493,0,,401
+20261216-1416-cloud-pessimistic-pool10-1000,run8,pessimistic,10,on,f43f7de,1190.0,1200.0,415.66,420.66,2580,1370.0,495,1590,0,495,0,,123
+20261216-1416-cloud-pessimistic-pool10-1000,run9,pessimistic,10,on,f43f7de,1150.0,1180.0,399.5,410.03,2576,1480.5,493,1590,0,493,0,,69
+20261216-1416-cloud-pessimistic-pool10-1000,run10,pessimistic,10,on,f43f7de,1100.0,1250.0,435.67,447.05,2570,1430.4,494,1582,0,494,0,,328
+20261216-1416-cloud-pessimistic-pool10-1000,run11,pessimistic,10,on,f43f7de,890.26,1100.0,457.74,467.13,2586,1625.3,495,1596,0,495,0,,126
+20261216-1416-cloud-pessimistic-pool10-1000,run12,pessimistic,10,on,f43f7de,907.07,1090.0,378.65,393.28,2593,1654.6,490,1613,0,490,0,,182

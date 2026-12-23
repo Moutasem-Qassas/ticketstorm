@@ -1,7 +1,7 @@
 # ADR-002: Virtual Threads over WebFlux
 
 ## Status
-Accepted
+Accepted. Amended 2026-12-20: measured under load (see [Amendments](#amendments)).
 
 ## Context
 During a flash sale, thousands of requests arrive at once, and almost all of their time is spent waiting: on PostgreSQL, on Redis, on the payment provider. The application is I/O-bound, not CPU-bound.
@@ -47,3 +47,12 @@ The decision can be checked with data: the same k6 scenario runs on virtual thre
 **CPU-heavy work gains nothing.** A virtual thread that is computing keeps its carrier busy. *Mitigation:* heavy work, such as building ticket PDFs or dashboard figures, runs in Kafka consumers, off the request path.
 
 **No built-in backpressure.** Nothing stops the application from accepting more work than it can finish. *Mitigation:* per-user and per-IP rate limits (FR-10), and a bulkhead on payment calls (ADR-006).
+
+## Amendments
+
+### 2026-12-20: Measured under load
+
+Two JFR profiles taken during 1,000-buyer spikes on a 4-vCPU VM recorded no `jdk.VirtualThreadPinned` events.
+
+The queue moved the way the consequences above predicted. First, requests waited for the connection pool: up to about 400 pending at once. Once the sale transaction got shorter (ADR-003), they mostly stopped waiting for connections, and the limit became the CPU. During a spike the application uses nearly all of its 4 vCPUs while PostgreSQL stays under 40%. From here, latency depends on how much CPU each request costs, which is why ADR-008 removes a per-call cost from the purchase path ([results](../../k6/results/2026-12-19-azure-sale-latency-1000.md)).
+

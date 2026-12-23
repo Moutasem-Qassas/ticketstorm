@@ -1,7 +1,7 @@
 # ADR-007: Business Logic Stays Out of the Database
 
 ## Status
-Accepted
+Accepted. Amended 2026-12-20: round trips measured (see [Amendments](#amendments)).
 
 ## Context
 Some rules already live in storage on purpose: ADR-003 relies on a partial unique index to make oversells impossible, and ADR-004 uses Lua scripts in Redis to claim holds atomically. Without a clear line, that can spread into stored procedures, triggers and views that hold real business logic.
@@ -54,6 +54,13 @@ Switching locking strategies or extracting a module never means changing objects
 Invariants still hold when the application code is wrong.
 
 ### Negative
-**More round trips per checkout.** Each step of a sale is a separate statement from Java, so row locks are held across several network round trips that a stored procedure would avoid. *Mitigation:* checkout transactions are short and contain no external calls (ADR-003), and the benchmark measures how long locks are held. If round trips turn out to dominate, a single narrowly scoped function for the seat transition can be reconsidered in a new ADR.
+**More round trips per checkout.** Each step of a sale is a separate statement from Java, so row locks are held across several network round trips that a stored procedure would avoid. *Mitigation:* checkout transactions are short and contain no external calls (ADR-003), and the benchmark measures how long locks are held. If round trips turn out to dominate, a single narrowly scoped function for the seat transition can be reconsidered in a new ADR. *(Amended 2026-12-20: measured; see [Amendments](#amendments).)*
 
 **Applying the invariant test still takes judgement.** *Mitigation:* the CI check catches procedures, functions, triggers and views, and migrations are reviewed against the test.
+
+## Amendments
+
+### 2026-12-20: Round trips measured
+
+The benchmark confirmed this risk. The pessimistic checkout held its row lock across four round trips: the locking `SELECT`, the `UPDATE`, the `INSERT` and `COMMIT`. The conditional strategy (ADR-003) does the seat transition in one statement written in the Java code, which this ADR already allows, so a checkout now holds the lock across two: that statement and `COMMIT`. Connection hold time dropped 14% ([results](../../k6/results/2026-12-19-azure-sale-latency-1000.md)). No database function was needed.
+
