@@ -1,0 +1,14 @@
+series,run,mode,pool,observation,commit,sale_p95_ms,sale_p99_ms,hold_p95_ms,hold_p99_ms,requests,requests_per_s,sales_confirmed,holds_rejected,unexpected_responses,sold_seats,oversold_seats,connection_hold_ms,hikari_pending_max
+20261216-1459-cloud-pessimistic-pool10-1000,run1,pessimistic,10,on,f43f7de,908.3,1030.0,343.04,407.23,2602,1695.6,490,1622,0,490,0,,152
+20261216-1459-cloud-pessimistic-pool10-1000,run2,pessimistic,10,on,f43f7de,758.64,767.05,376.67,380.59,2583,2134.0,493,1597,0,493,0,,64
+20261216-1459-cloud-pessimistic-pool10-1000,run3,pessimistic,10,on,f43f7de,726.29,734.62,291.64,316.07,2575,1861.3,494,1587,0,494,0,,70
+20261216-1459-cloud-pessimistic-pool10-1000,run4,pessimistic,10,on,f43f7de,854.69,871.74,249.26,274.02,2595,1871.7,488,1619,0,488,0,,0
+20261216-1459-cloud-pessimistic-pool10-1000,run5,pessimistic,10,on,f43f7de,875.6,897.47,256.34,260.4,2569,1946.7,494,1581,0,494,0,,4
+20261216-1512-cloud-optimistic-pool10-1000,run1,optimistic,10,on,f43f7de,830.14,955.61,318.37,349.22,2585,1920.7,495,1595,0,495,0,,127
+20261216-1512-cloud-optimistic-pool10-1000,run2,optimistic,10,on,f43f7de,777.38,787.42,377.43,399.7,2583,1887.8,492,1599,0,492,0,,72
+20261216-1512-cloud-optimistic-pool10-1000,run3,optimistic,10,on,f43f7de,774.96,879.72,302.58,344.48,2582,2161.4,491,1600,0,491,0,,101
+20261216-1512-cloud-optimistic-pool10-1000,run4,optimistic,10,on,f43f7de,914.9,920.15,347.67,361.7,2585,1662.3,492,1601,0,492,0,,189
+20261216-1512-cloud-optimistic-pool10-1000,run5,optimistic,10,on,f43f7de,750.5,763.28,308.16,341.71,2597,1931.6,493,1611,0,493,0,,7
+20261216-1542-cloud-pessimistic-pool10-1000,run1,pessimistic,10,on,f43f7de,856.91,860.74,235.89,267.47,2570,1881.0,493,1584,0,493,0,,70
+20261216-1542-cloud-pessimistic-pool10-1000,run2,pessimistic,10,on,f43f7de,837.32,846.94,296.27,304.9,2581,1783.9,489,1603,0,489,0,,99
+20261216-1542-cloud-pessimistic-pool10-1000,run3,pessimistic,10,on,f43f7de,909.35,923.92,287.06,332.17,2603,1688.5,492,1619,0,492,0,,154

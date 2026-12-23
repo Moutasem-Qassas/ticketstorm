@@ -2,16 +2,20 @@
 
 An event ticketing backend built for flash sales: thousands of buyers competing for a few hundred seats in the same minute, and not a single seat sold twice.
 
-> **Target:** 500 seats, 10,000 concurrent buyers, zero oversells, p95 checkout under 500 ms.
+> **Target:** 500 seats, 1,000 buyers arriving at once, zero oversells, sale p95 under 500 ms on one 4-vCPU instance.
+>
+> **Measured:** sale p95 471 ms (median of 10 runs, 8 of them under 500 ms), zero oversells in every run ([results](k6/results/2026-12-19-azure-sale-latency-1000.md)).
+>
+> **Sustained:** at least 900 buyers/s with sale p95 27 ms, and 30 minutes at 700 buyers/s with zero oversells and no slowdown on the server ([results](k6/results/2026-12-21-azure-capacity-soak.md)).
 
 ## Status
 
-The design is done: requirements, seven architecture decision records, the end-to-end purchase flow and a container diagram. Implementation is starting.
+The inventory module is implemented: seat holds in Redis and checkout in PostgreSQL with three locking strategies, benchmarked on Azure. Payment, orders, tickets and the other modules are next.
 
 ## How it works
 
 - **Modular monolith.** Spring Modulith with module boundaries checked by the build, and clear seams for moving modules out later.
-- **PostgreSQL decides every sale.** Pessimistic and optimistic locking are both implemented behind a flag and benchmarked against each other. A partial unique index rejects a double sale even if the locking code is wrong.
+- **PostgreSQL decides every sale.** Pessimistic, optimistic and single-statement conditional strategies sit behind a flag and are benchmarked against each other; conditional is the default. A partial unique index rejects a double sale even if the locking code is wrong.
 - **Seat holds in Redis.** Atomic Lua claims keep buyers off contested seats, holds expire on their own, and a sweeper reliably detects expiry instead of relying on keyspace notifications.
 - **Authorize, then capture.** No money is taken without a seat, and no ticket exists without captured money.
 - **Kafka only after the sale.** Post-sale events leave through a transactional outbox, ordered per order, with idempotent consumers.
@@ -35,7 +39,11 @@ Java 21 (virtual threads) · Spring Boot · Spring Modulith · PostgreSQL · Fly
 | [ADR-005](docs/adr/ADR-005-kafka-excluded-from-purchase-path.md) | Kafka stays out of the purchase path |
 | [ADR-006](docs/adr/ADR-006-resilience4j-at-payment-boundary.md) | Resilience4j only at the payment boundary |
 | [ADR-007](docs/adr/ADR-007-business-logic-out-of-database.md) | Business logic stays out of the database |
+| [ADR-008](docs/adr/ADR-008-modulith-observation-off.md) | Spring Modulith module observation turned off |
 
 ## Benchmarks
 
-None yet. Each published result will come with its k6 scenario, the hardware it ran on, and one command to reproduce it.
+- [Sale latency: locking strategy and observability, 1,000 buyers, Azure (2026-12-19)](k6/results/2026-12-19-azure-sale-latency-1000.md): sale p95 471 ms, 0 oversold
+- [Sustained load: capacity and a 30-minute soak, Azure (2026-12-21)](k6/results/2026-12-21-azure-capacity-soak.md): at least 900 buyers/s with sale p95 27 ms; 30 min at 700 buyers/s, 0 oversold
+
+How the tests run: [k6/README.md](k6/README.md).

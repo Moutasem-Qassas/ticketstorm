@@ -1,7 +1,7 @@
 # ADR-003: PostgreSQL as the Source of Truth for Seat State
 
 ## Status
-Accepted
+Accepted. Amended 2026-12-20: benchmark result and default strategy (see [Amendments](#amendments)).
 
 ## Context
 Only one store can decide who owns a seat. Everything else that knows about seat state, such as the cache, Redis holds and read models, may be stale.
@@ -81,6 +81,26 @@ The full sale history stays in `inv_seat_allocations`, so refunds and disputes c
 
 **Every checkout holds a pooled connection for the length of its transaction,** which adds to the connection pool pressure described in ADR-002. *Mitigation:* checkout transactions are short and never contain external calls; the pool is sized from benchmark results.
 
-**Lock contention costs latency.** With pessimistic locking, buyers for the same seat wait on each other; with optimistic locking, they retry, and unbounded retries under a spike would become a retry storm against the same row. *Mitigation:* optimistic retries are capped at a small number with jittered backoff, after which checkout returns "seat no longer available". The benchmark measures both strategies and decides the default.
+**Lock contention costs latency.** With pessimistic locking, buyers for the same seat wait on each other; with optimistic locking, they retry, and unbounded retries under a spike would become a retry storm against the same row. *Mitigation:* optimistic retries are capped at a small number with jittered backoff, after which checkout returns "seat no longer available". The benchmark measures both strategies and decides the default. *(Amended 2026-12-20: decided; see [Amendments](#amendments).)*
 
 **A popular seat is a hot row.** Buyers for the same seat queue on one row by design. That is correct behavior, but it limits how fast a single contested seat can be resolved. If one PostgreSQL instance ever becomes the limit, seat state can be partitioned by event; that isn't built.
+
+## Amendments
+
+### 2026-12-20: Benchmark result and default strategy
+
+#### Context
+The consequences above leave the default strategy to the benchmark. On Azure, with 1,000 buyers released at once on 500 seats, pessimistic and optimistic locking performed the same within run-to-run noise: sale p95 medians of 856 and 777 ms with overlapping ranges, and no lock waits recorded ([data](../../k6/results/2026-12-16-azure-locking-1000.csv)). The Redis holds (ADR-004) already keep buyers off each other's seats, so the two strategies almost never compete for the same row. What decided sale latency was how long each sale held its row lock and its pool connection: about 16 ms with the pessimistic strategy, across four round trips with entity loading in between.
+
+#### Decision
+A third strategy, `conditional`, sells seats with one statement: it locks the requested seats in seat order, updates only the ones still `AVAILABLE`, and inserts their allocations, returning what it sold. If it sold fewer seats than requested, the transaction rolls back. It is the default; `pessimistic` and `optimistic` stay available behind the same flag.
+
+Every strategy now waits at most 3 s for a row lock, set once per connection (`lock_timeout`) instead of as a hint on one query. This also bounds the optimistic strategy's wait at flush time, which had no limit before.
+
+#### Results
+Interleaved A/B on the same VMs ([results](../../k6/results/2026-12-19-azure-sale-latency-1000.md)): connection hold time 15.6 → 13.4 ms, sale p95 687 → 558 ms, throughput +11%, zero oversells.
+
+#### Consequences
+- **Positive:** the row lock is held for two round trips instead of four, and Hibernate is out of the sale path.
+- **Negative:** the rule that only an available seat can be sold now lives in two places, `InventorySeat.sell()` and the statement. *Mitigation:* the full integration suite, including the concurrent race test, runs against all three strategies, and the partial unique index still rejects a double sale.
+
