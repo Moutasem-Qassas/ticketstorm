@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 @Configuration
-public class InventoryAllocationConfiguration {
+class InventoryAllocationConfiguration {
     @Bean
     SeatSaleStrategy seatSaleStrategy(
             InventoryProperties properties,

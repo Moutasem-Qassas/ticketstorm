@@ -15,7 +15,7 @@ import java.util.UUID;
  * <p>Infrastructure failures are thrown as Spring {@code DataAccessException}s; a lock wait that
  * exceeds {@code lock_timeout} must surface as a {@code PessimisticLockingFailureException}.
  */
-public interface SeatSaleStrategy {
+interface SeatSaleStrategy {
 
     AllocationResult sell(UUID eventId, UUID orderId, Collection<UUID> seatIds);
 }

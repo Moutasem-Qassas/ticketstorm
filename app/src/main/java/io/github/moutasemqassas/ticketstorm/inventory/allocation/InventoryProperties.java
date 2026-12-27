@@ -6,7 +6,7 @@ import java.time.Duration;
 import java.util.Objects;
 
 @ConfigurationProperties(prefix = "ticketstorm.inventory")
-public record InventoryProperties(
+record InventoryProperties(
         LockingMode lockingMode,
         int maxAttempts,
         Duration baseBackoff

@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 @Configuration
-public class ClockConfiguration {
+class ClockConfiguration {
 
     @Bean
     public Clock clock() {
