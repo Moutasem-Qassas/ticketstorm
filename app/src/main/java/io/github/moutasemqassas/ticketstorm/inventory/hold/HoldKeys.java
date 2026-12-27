@@ -21,4 +21,8 @@ final class HoldKeys {
     static String soldSeats(UUID eventId) {
         return "sold-seats:{" + eventId + "}";
     }
+
+    static String holdExpiryProcessing(UUID eventId) {
+        return "hold-expiry-processing:{" + eventId + "}";
+    }
 }

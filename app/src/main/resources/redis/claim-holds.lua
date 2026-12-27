@@ -21,6 +21,11 @@ if seatCount < 1 or #ARGV - 3 ~= seatCount then
   return redis.error_reply('claim-holds: KEYS and ARGV seat counts do not match')
 end
 
+-- The expiry index must outlive its last hold by more than the longest sweeper outage we
+-- tolerate (deploys, crashes); otherwise expiries are lost before the sweeper sees them.
+-- A long margin is almost free: the sweeper empties the index, and Redis deletes an empty sorted set.
+local safetyMargin = 300000 -- 5 minutes
+
 local holdId = ARGV[1]
 local ttl    = tonumber(ARGV[2])
 local limit  = tonumber(ARGV[3])
@@ -65,6 +70,6 @@ local function keepAliveAtLeast(key, millis)
   end
 end
 keepAliveAtLeast(KEYS[1], ttl)
-keepAliveAtLeast(KEYS[2], ttl)
+keepAliveAtLeast(KEYS[2], ttl + safetyMargin)
 
 return { 'OK', holdId, expiresAt }
