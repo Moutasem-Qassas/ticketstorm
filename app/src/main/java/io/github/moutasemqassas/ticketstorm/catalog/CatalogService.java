@@ -15,7 +15,7 @@ public class CatalogService {
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
-    public CatalogService(EventRepository eventRepository, ApplicationEventPublisher eventPublisher, Clock clock) {
+    CatalogService(EventRepository eventRepository, ApplicationEventPublisher eventPublisher, Clock clock) {
         this.eventRepository = eventRepository;
         this.eventPublisher = eventPublisher;
         this.clock = clock;

@@ -15,7 +15,7 @@ public class SeatHoldService {
     private final HoldProperties properties;
     private final RedisHoldStore store;
 
-    public SeatHoldService(HoldProperties properties, RedisHoldStore store) {
+    SeatHoldService(HoldProperties properties, RedisHoldStore store) {
         this.properties = properties;
         this.store = store;
     }

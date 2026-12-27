@@ -25,7 +25,7 @@ public class SeatAllocationService {
     private final SeatHoldService holdService;
     private final RetryPolicy retryPolicy;
 
-    public SeatAllocationService(SeatAllocationExecutor executor,
+    SeatAllocationService(SeatAllocationExecutor executor,
                                  SeatHoldService holdService,
                                  RetryPolicy retryPolicy) {
         this.executor = executor;
