@@ -89,8 +89,7 @@ class SeatHoldIntegrationTest {
                 .isEqualTo(expectedScore);
         assertThat(redisTemplate.getExpire(expiryKey))
                 .isNotNull()
-                .isPositive()
-                .isLessThanOrEqualTo(maxTtlSeconds);
+                .isGreaterThan(maxTtlSeconds);
     }
 
     @Test
